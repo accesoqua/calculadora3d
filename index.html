@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calculadora de costos 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #E9EDF0; --surface: #F8FAFB; --field: #FFFFFF; --ink: #16202A; --muted: #5B6875;
+  --line: #CCD4DA; --accent: #0B7F73; --accent-ink: #FFFFFF;
+  --c-material: #0B7F73; --c-luz: #D99A00; --c-desgaste: #6E7F8F; --c-error: #C8503B;
+  --ml: #FFE600; --ml-ink: #2D3277; --danger: #B3402E;
+  --window: #D3E4E1; --night: #D99A00; --track: #DDE3E8;
+  --grid: rgba(22, 32, 42, .05);
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141A20; --surface: #1C242C; --field: #141A20; --ink: #E8EDF1; --muted: #94A1AD;
+    --line: #2E3944; --accent: #35C2B0; --accent-ink: #06211E;
+    --c-material: #35C2B0; --c-luz: #EBB532; --c-desgaste: #8A9BAB; --c-error: #E57460;
+    --danger: #E57460; --window: #21403C; --night: #EBB532; --track: #252F39;
+    --grid: rgba(232, 237, 241, .04);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141A20; --surface: #1C242C; --field: #141A20; --ink: #E8EDF1; --muted: #94A1AD;
+  --line: #2E3944; --accent: #35C2B0; --accent-ink: #06211E;
+  --c-material: #35C2B0; --c-luz: #EBB532; --c-desgaste: #8A9BAB; --c-error: #E57460;
+  --danger: #E57460; --window: #21403C; --night: #EBB532; --track: #252F39;
+  --grid: rgba(232, 237, 241, .04);
+}
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+*, *::before, *::after { box-sizing: inherit; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background-color: var(--bg);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px; color: var(--ink);
+  font-family: "Barlow", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  font-size: 16px; line-height: 1.45;
+}
+.wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 48px; }
+header.top { margin-bottom: 18px; }
+h1 { font-family: "Barlow Condensed", "Arial Narrow", "Segoe UI", sans-serif; font-weight: 600; font-size: 2.1rem; line-height: 1.1; margin: 0 0 4px; }
+header.top p { margin: 0; color: var(--muted); max-width: 62ch; }
+
+.tabs { display: inline-flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 20px; }
+.tab { height: 42px; padding: 0 20px; border: 0; border-radius: 7px; background: transparent; cursor: pointer; font-weight: 600; color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.col { display: grid; gap: 20px; min-width: 0; }
+.side { position: sticky; top: calc(16px + env(safe-area-inset-top, 0px)); }
+section.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+section.wide { margin-top: 20px; }
+h2 { font-size: 1.05rem; font-weight: 600; margin: 0 0 14px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field.full { grid-column: 1 / -1; }
+.field label, .lbl { font-size: .88rem; font-weight: 500; color: var(--muted); }
+.field small { font-size: .78rem; color: var(--muted); line-height: 1.3; }
+input, select, button { font: inherit; color: inherit; }
+input[type="number"], input[type="text"], input[type="time"], select {
+  width: 100%; height: 44px; padding: 0 12px; background: var(--field);
+  border: 1px solid var(--line); border-radius: 7px; font-variant-numeric: tabular-nums;
+}
+input:disabled { color: var(--muted); background: transparent; border-style: dashed; }
+input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.row > * { flex: 1 1 180px; }
+.btn { height: 44px; padding: 0 16px; border-radius: 7px; border: 1px solid var(--line); background: var(--field); cursor: pointer; font-weight: 500; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.ghost, .btn.danger { flex: 0 0 auto; }
+.btn.danger { color: var(--danger); }
+.status { min-height: 1.3em; margin: 10px 0 0; font-size: .85rem; color: var(--muted); }
+.status.warn { color: var(--danger); }
+.note { font-size: .82rem; color: var(--muted); margin: 12px 0 0; }
+.check { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.linkbox { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.linkbox .note { margin-top: 6px; }
+
+.chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.chip { height: 40px; border-radius: 7px; border: 1px solid var(--line); background: var(--field); cursor: pointer; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+details { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+summary { cursor: pointer; font-size: .88rem; font-weight: 500; color: var(--accent); width: fit-content; border-radius: 4px; }
+details ul { margin: 8px 0 0; padding: 0; list-style: none; font-size: .88rem; color: var(--muted); }
+details li { display: flex; gap: 10px; padding: 2px 0; }
+details li b { color: var(--ink); font-weight: 600; min-width: 3.2ch; font-variant-numeric: tabular-nums; }
+
+.layers { display: flex; height: 14px; border-radius: 4px; overflow: hidden; background: var(--line); margin-bottom: 14px; }
+.layers span { display: block; height: 100%; transition: width .25s ease; }
+@media (prefers-reduced-motion: reduce) { .layers span { transition: none; } }
+dl.lines { margin: 0; }
+dl.lines > div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; align-items: baseline; }
+dl.lines dt { color: var(--muted); display: flex; align-items: center; gap: 8px; }
+dl.lines dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 500; white-space: nowrap; }
+.sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+dl.lines > div.sum { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 12px; }
+dl.lines > div.sum dt, dl.lines > div.sum dd, dl.strong dd { color: var(--ink); font-weight: 600; }
+.total, .mlbox { border-radius: 8px; padding: 14px 16px; margin-top: 14px; }
+.total { background: var(--accent); color: var(--accent-ink); }
+.total.first { margin-top: 0; margin-bottom: 12px; }
+.mlbox { background: var(--ml); color: var(--ml-ink); }
+.total .t, .mlbox .t { font-size: .88rem; font-weight: 600; display: block; }
+.total .s { font-size: .85rem; display: block; opacity: .9; }
+.big { font-family: "Barlow Condensed", "Arial Narrow", "Segoe UI", sans-serif; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.05; display: block; overflow-wrap: anywhere; }
+.total .big { font-size: 2.6rem; }
+.mlbox .big { font-size: 1.9rem; }
+
+.sched { display: grid; grid-template-columns: minmax(8.5em, auto) 1fr 1fr; gap: 10px 12px; align-items: center; }
+.sched .hd { font-size: .8rem; color: var(--muted); }
+.opt { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.week { display: grid; gap: 8px; }
+.day, .axis { display: grid; grid-template-columns: 2.6em minmax(0, 1fr) 6.2em; gap: 10px; align-items: center; }
+.day .n { font-weight: 600; font-size: .9rem; }
+.day .c { font-size: .85rem; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.track { position: relative; height: 26px; background: var(--track); border-radius: 4px; overflow: hidden; }
+.track .win { position: absolute; top: 0; bottom: 0; background: var(--window); }
+.track .bar { position: absolute; top: 5px; bottom: 5px; border-radius: 2px; background: var(--accent); box-shadow: inset -2px 0 0 var(--surface); }
+.track .bar.night { background: var(--night); }
+.axis { margin-top: 4px; }
+.axis .ticks { position: relative; height: 1.2em; font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.axis .ticks span { position: absolute; transform: translateX(-50%); }
+.axis .ticks span:first-child { transform: none; }
+.axis .ticks span:last-child { transform: translateX(-100%); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; font-size: .82rem; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+
+.mobilebar { display: none; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .side { position: static; }
+  .wrap { padding-bottom: 110px; }
+  .mobilebar {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--accent); color: var(--accent-ink);
+    padding: 10px 20px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  .mobilebar span { font-size: .85rem; font-weight: 600; }
+  .mobilebar strong { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-size: 1.7rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+}
+@media (max-width: 560px) {
+  .grid2 { grid-template-columns: 1fr; }
+  .chips { grid-template-columns: repeat(3, 1fr); }
+  h1 { font-size: 1.7rem; }
+  section.panel { padding: 16px; }
+  .tabs { display: flex; }
+  .tab { flex: 1; padding: 0 8px; }
+  .day, .axis { grid-template-columns: 2.2em minmax(0, 1fr) 4.6em; gap: 6px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Calculadora de costos 3D</h1>
+    <p>Cotizá cada impresión y mirá cuántas piezas saca la máquina por mes. Las dos partes se pueden usar juntas o por separado.</p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Calculadoras">
+    <button class="tab" role="tab" id="tabbtn-costos" aria-controls="tab-costos" type="button">Costos</button>
+    <button class="tab" role="tab" id="tabbtn-capacidad" aria-controls="tab-capacidad" type="button">Capacidad</button>
+  </div>
+
+  <!-- ================= COSTOS ================= -->
+  <div id="tab-costos" role="tabpanel" aria-labelledby="tabbtn-costos">
+  <div class="layout">
+    <div class="col">
+      <section class="panel" aria-labelledby="h-perfil">
+        <h2 id="h-perfil">Perfil</h2>
+        <div class="row">
+          <div class="field">
+            <label for="perfilSel">Perfil guardado</label>
+            <select id="perfilSel"></select>
+          </div>
+          <div class="field">
+            <label for="perfilNombre">Nombre del perfil</label>
+            <input type="text" id="perfilNombre" maxlength="40" placeholder="Ej: K2 Pro con PLA" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="moneda">Moneda</label>
+            <select id="moneda" data-k="moneda">
+              <option value="ARS">Pesos argentinos (ARS)</option>
+              <option value="USD">Dólares (USD)</option>
+              <option value="EUR">Euros (EUR)</option>
+              <option value="UYU">Pesos uruguayos (UYU)</option>
+              <option value="CLP">Pesos chilenos (CLP)</option>
+              <option value="MXN">Pesos mexicanos (MXN)</option>
+              <option value="BRL">Reales (BRL)</option>
+            </select>
+          </div>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn primary" id="btnGuardar" type="button">Guardar perfil</button>
+          <button class="btn ghost" id="btnNuevo" type="button">Nuevo perfil</button>
+          <button class="btn danger" id="btnEliminar" type="button" hidden>Eliminar perfil</button>
+        </div>
+        <p class="status" id="perfilStatus" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="h-fijos">
+        <h2 id="h-fijos">Gastos fijos</h2>
+        <div class="grid2">
+          <div class="field">
+            <label for="filamento">Precio del filamento (<span class="cur">AR$</span>/kg)</label>
+            <input type="number" id="filamento" data-k="filamento" min="0" step="any" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="kwh">Precio del kWh (<span class="cur">AR$</span>)</label>
+            <input type="number" id="kwh" data-k="kwh" min="0" step="any" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="impresora">Modelo de impresora</label>
+            <select id="impresora" data-k="impresora"></select>
+            <small>Completa el consumo promedio estimado. Si tu modelo no está, elegí “Otro / personalizado”.</small>
+          </div>
+          <div class="field">
+            <label for="watts">Consumo de la impresora (W)</label>
+            <input type="number" id="watts" data-k="watts" min="0" step="any" inputmode="decimal">
+            <small id="wattsHint"></small>
+          </div>
+          <div class="field">
+            <label for="vida">Vida útil de la máquina (horas)</label>
+            <input type="number" id="vida" data-k="vida" min="0" step="any" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="repuestos">Costo de repuestos (<span class="cur">AR$</span>)</label>
+            <input type="number" id="repuestos" data-k="repuestos" min="0" step="any" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="error">Margen de error (%)</label>
+            <input type="number" id="error" data-k="error" min="0" step="any" inputmode="decimal">
+            <small>Cubre impresiones fallidas y desperdicio.</small>
+          </div>
+        </div>
+        <details>
+          <summary>Recargos de insumos y MercadoLibre</summary>
+          <div class="grid2" style="margin-top:12px">
+            <div class="field">
+              <label for="insumosPct">Recargo sobre insumos extra (%)</label>
+              <input type="number" id="insumosPct" data-k="insumosPct" min="0" step="any" inputmode="decimal">
+            </div>
+            <div class="field">
+              <label for="mlPct">Recargo para MercadoLibre (%)</label>
+              <input type="number" id="mlPct" data-k="mlPct" min="0" step="any" inputmode="decimal">
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section class="panel" aria-labelledby="h-pieza">
+        <h2 id="h-pieza">Impresión</h2>
+        <div class="grid2">
+          <div class="field full">
+            <label for="p-piezas">Piezas en la cama</label>
+            <input type="number" id="p-piezas" data-p="piezas" min="1" step="1" inputmode="numeric">
+            <small>Si imprimís de a una, dejá 1. Las horas y los gramos son de la cama completa.</small>
+          </div>
+          <div class="field">
+            <label for="horas">Horas de impresión</label>
+            <input type="number" id="horas" data-p="horas" min="0" step="any" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="minutos">Minutos adicionales</label>
+            <input type="number" id="minutos" data-p="minutos" min="0" step="any" inputmode="decimal" placeholder="0">
+          </div>
+          <div class="field">
+            <label for="gramos">Gramos de filamento</label>
+            <input type="number" id="gramos" data-p="gramos" min="0" step="any" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="insumos">Insumos extra por pieza (<span class="cur">AR$</span>)</label>
+            <input type="number" id="insumos" data-p="insumos" min="0" step="any" inputmode="decimal" placeholder="0">
+            <small>Imanes, tornillos, argollas, packaging.</small>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col side">
+      <section class="panel" aria-labelledby="h-margen">
+        <h2 id="h-margen">Margen de ganancia</h2>
+        <div class="chips" id="chips" role="group" aria-label="Multiplicador"></div>
+        <div class="field" style="margin-top:12px">
+          <label for="mult">Multiplicador personalizado</label>
+          <input type="number" id="mult" data-k="mult" min="0" step="any" inputmode="decimal">
+        </div>
+        <details>
+          <summary>Referencias</summary>
+          <ul>
+            <li><b>×2</b> Alto volumen o con descuento</li>
+            <li><b>×2,5</b> Volumen medio</li>
+            <li><b>×3</b> Mayorista</li>
+            <li><b>×3,5</b> Intermedio</li>
+            <li><b>×4</b> Minorista</li>
+            <li><b>×5</b> Llaveros y piezas chicas</li>
+          </ul>
+        </details>
+      </section>
+
+      <section class="panel" aria-labelledby="h-res">
+        <h2 id="h-res">Resultados por pieza</h2>
+        <div class="layers" id="layers" role="img" aria-label="Composición del costo">
+          <span id="l-material" style="background:var(--c-material)"></span>
+          <span id="l-luz" style="background:var(--c-luz)"></span>
+          <span id="l-desgaste" style="background:var(--c-desgaste)"></span>
+          <span id="l-error" style="background:var(--c-error)"></span>
+        </div>
+        <dl class="lines">
+          <div><dt><i class="sw" style="background:var(--c-material)"></i>Material</dt><dd id="r-material"></dd></div>
+          <div><dt><i class="sw" style="background:var(--c-luz)"></i>Luz</dt><dd id="r-luz"></dd></div>
+          <div><dt><i class="sw" style="background:var(--c-desgaste)"></i>Desgaste de máquina</dt><dd id="r-desgaste"></dd></div>
+          <div><dt><i class="sw" style="background:var(--c-error)"></i>Margen de error</dt><dd id="r-error"></dd></div>
+          <div class="sum"><dt>Costo total (sin insumos)</dt><dd id="r-costo"></dd></div>
+          <div><dt>Insumos (<span id="r-insPct"></span>)</dt><dd id="r-insumos"></dd></div>
+        </dl>
+        <div class="total">
+          <span class="t">Total a cobrar</span>
+          <span class="big" id="r-total"></span>
+          <span class="s" id="r-cama" hidden></span>
+        </div>
+        <div class="mlbox">
+          <span class="t">Precio MercadoLibre</span>
+          <span class="big" id="r-ml"></span>
+        </div>
+        <p class="note" id="formula"></p>
+      </section>
+    </div>
+  </div>
+  </div>
+
+  <!-- ================= CAPACIDAD ================= -->
+  <div id="tab-capacidad" role="tabpanel" aria-labelledby="tabbtn-capacidad" hidden>
+  <div class="layout">
+    <div class="col">
+      <section class="panel" aria-labelledby="h-cama">
+        <h2 id="h-cama">Cama de impresión</h2>
+        <div class="linkbox">
+          <label class="check"><input type="checkbox" id="c-link" data-c="link">Usar los datos de Costos</label>
+          <p class="note" id="linkNote"></p>
+        </div>
+        <div class="grid2">
+          <div class="field full">
+            <label for="c-piezas">¿Cuántas piezas entran en la cama?</label>
+            <input type="number" id="c-piezas" data-c="piezas" min="1" step="1" inputmode="numeric">
+          </div>
+          <div class="field">
+            <label for="c-horas">Horas de impresión de la cama completa</label>
+            <input type="number" id="c-horas" data-c="horas" min="0" step="any" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="c-minutos">Minutos adicionales</label>
+            <input type="number" id="c-minutos" data-c="minutos" min="0" step="any" inputmode="decimal" placeholder="0">
+          </div>
+          <div class="field">
+            <label for="c-fallas">Impresiones fallidas (%)</label>
+            <input type="number" id="c-fallas" data-c="fallas" min="0" max="100" step="any" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="c-vida">Vida útil de la máquina (horas)</label>
+            <input type="number" id="c-vida" data-c="vida" min="0" step="any" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="c-precio">Precio de venta por pieza (<span class="cur">AR$</span>)</label>
+            <input type="number" id="c-precio" data-c="precio" min="0" step="any" inputmode="decimal" placeholder="0">
+          </div>
+          <div class="field">
+            <label for="c-costo">Costo por pieza (<span class="cur">AR$</span>)</label>
+            <input type="number" id="c-costo" data-c="costo" min="0" step="any" inputmode="decimal" placeholder="0">
+          </div>
+          <div class="field">
+            <label for="c-recambio">Minutos para cambiar la cama</label>
+            <input type="number" id="c-recambio" data-c="recambio" min="0" step="any" inputmode="decimal">
+            <small>Retirar las piezas, limpiar y lanzar la siguiente.</small>
+          </div>
+          <div class="field">
+            <label for="c-maquinas">Impresoras iguales</label>
+            <input type="number" id="c-maquinas" data-c="maquinas" min="1" step="1" inputmode="numeric">
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-horario">
+        <h2 id="h-horario">Horario con alguien para cambiar la cama</h2>
+        <div class="sched">
+          <span></span><span class="hd">Desde</span><span class="hd">Hasta</span>
+          <span class="lbl" id="lv">Lunes a viernes</span>
+          <input type="time" id="lvA" data-c="lvA" aria-labelledby="lv">
+          <input type="time" id="lvB" data-c="lvB" aria-labelledby="lv">
+          <label class="check"><input type="checkbox" id="sabOn" data-c="sabOn">Sábado</label>
+          <input type="time" id="sabA" data-c="sabA" aria-label="Sábado desde">
+          <input type="time" id="sabB" data-c="sabB" aria-label="Sábado hasta">
+          <label class="check"><input type="checkbox" id="domOn" data-c="domOn">Domingo</label>
+          <input type="time" id="domA" data-c="domA" aria-label="Domingo desde">
+          <input type="time" id="domB" data-c="domB" aria-label="Domingo hasta">
+        </div>
+        <div class="opt">
+          <label class="check"><input type="checkbox" id="noche" data-c="noche">Dejar una tanda imprimiendo al irse</label>
+          <p class="note" style="margin-top:6px">Es una sola: queda en la cama hasta que alguien vuelve a abrir.</p>
+        </div>
+      </section>
+    </div>
+
+    <div class="col side">
+      <section class="panel" aria-labelledby="h-cap">
+        <h2 id="h-cap">Capacidad</h2>
+        <div class="total first">
+          <span class="t">Piezas buenas por mes</span>
+          <span class="big" id="k-mes"></span>
+          <span class="s" id="k-mesSub"></span>
+        </div>
+        <dl class="lines strong">
+          <div><dt>Tandas por semana</dt><dd id="k-tandas"></dd></div>
+          <div><dt>Piezas por semana</dt><dd id="k-semana"></dd></div>
+          <div><dt>Mejor día de la semana</dt><dd id="k-dia"></dd></div>
+          <div><dt>Horas de impresión por mes</dt><dd id="k-horas"></dd></div>
+          <div><dt>Tiempo que la máquina imprime</dt><dd id="k-uso"></dd></div>
+          <div><dt>Vida útil alcanza para</dt><dd id="k-vida"></dd></div>
+          <div class="sum" id="row-fact" hidden><dt>Facturación máxima mensual</dt><dd id="k-fact"></dd></div>
+          <div id="row-margen" hidden><dt>Margen bruto máximo mensual</dt><dd id="k-margen"></dd></div>
+        </dl>
+        <p class="note">El mes se calcula como 4,33 semanas. Cada tanda arranca apenas se puede; la última del día es la que queda sola.</p>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel wide" aria-labelledby="h-semana">
+    <h2 id="h-semana">Cómo queda la semana</h2>
+    <div class="week" id="week"></div>
+    <div class="axis"><span></span><div class="ticks">
+      <span style="left:0">0 h</span><span style="left:25%">6</span><span style="left:50%">12</span><span style="left:75%">18</span><span style="left:100%">24 h</span>
+    </div><span></span></div>
+    <div class="legend">
+      <span><i style="background:var(--window)"></i>Hay alguien para cambiar la cama</span>
+      <span><i style="background:var(--accent)"></i>Tanda que se cambia en el día</span>
+      <span><i style="background:var(--night)"></i>Tanda que queda sola</span>
+    </div>
+  </section>
+  </div>
+</div>
+
+<div class="mobilebar" aria-hidden="true">
+  <span id="m-label"></span>
+  <strong id="m-value"></strong>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // Consumo promedio estimado durante la impresión (no el pico). Editable con "Otro / personalizado".
+  var PRINTERS = [
+    ["Bambu Lab A1 mini", 80], ["Bambu Lab A1", 100], ["Bambu Lab P1P", 100], ["Bambu Lab P1S", 105],
+    ["Bambu Lab X1 Carbon", 110],
+    ["Creality Ender 3 V3 SE", 110], ["Creality Ender 3 V3 KE", 120], ["Creality K1", 150],
+    ["Creality K1 Max", 180], ["Creality K2 Pro", 180], ["Creality K2 Plus", 200],
+    ["Prusa MINI+", 70], ["Prusa MK4", 90],
+    ["Anycubic Kobra 2", 120], ["Elegoo Neptune 4", 130], ["Artillery Sidewinder X2", 150]
+  ];
+  var CUSTOM = "__custom";
+  var MULTS = [2, 2.5, 3, 3.5, 4, 5];
+  var SYMBOL = { ARS: "AR$", USD: "US$", EUR: "€", UYU: "$U", CLP: "CLP$", MXN: "MX$", BRL: "R$" };
+
+  var DEFAULTS = {
+    moneda: "ARS", filamento: 29000, kwh: 140, impresora: "Creality K2 Pro", watts: 180,
+    vida: 4320, repuestos: 150000, error: 5, mult: 4, insumosPct: 30, mlPct: 20
+  };
+  var PIEZA_DEFAULTS = { piezas: 1, horas: 2, minutos: "", gramos: 100, insumos: "" };
+  var CAP_DEFAULTS = {
+    link: true, piezas: 1, horas: 2, minutos: "", fallas: 5, vida: 4320, precio: "", costo: "",
+    recambio: 10, maquinas: 1,
+    lvA: "08:00", lvB: "18:30", sabOn: true, sabA: "08:00", sabB: "13:00",
+    domOn: false, domA: "08:00", domB: "13:00", noche: true
+  };
+  var LINKED = ["piezas", "horas", "minutos", "fallas", "vida", "precio", "costo"];
+
+  var LS_STATE = "calc3d.state.v1";
+  var LS_PROFILES = "calc3d.profiles.v1";
+  var DAY = 1440, WEEK = 10080, WEEKS_MONTH = 52 / 12;
+  var NAMES = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+  var FULL = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+
+  var settings = Object.assign({}, DEFAULTS);
+  var pieza = Object.assign({}, PIEZA_DEFAULTS);
+  var cap = Object.assign({}, CAP_DEFAULTS);
+  var tab = "costos";
+  var profiles = [];          // [{id, name, settings, cap}]
+  var currentId = "";
+  var remoteDoc = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var all = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+  var num = function (v) { var n = parseFloat(v); return isFinite(n) && n > 0 ? n : 0; };
+  var whole = function (v) { return Math.max(1, Math.floor(num(v)) || 1); };
+
+  function lsGet(key) { try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function lsSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+
+  var nf2 = new Intl.NumberFormat("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  var nf0 = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
+  var nf1 = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 });
+  var nfp = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 });
+  function sym() { return SYMBOL[settings.moneda] || "$"; }
+  function money(n) { return sym() + " " + nf2.format(n); }
+  function money0(n) { return sym() + " " + nf0.format(n); }
+
+  // ---------- Costos (por pieza) ----------
+  function compute() {
+    var n = whole(pieza.piezas);
+    var h = num(pieza.horas) + num(pieza.minutos) / 60;
+    var material = num(pieza.gramos) / 1000 * num(settings.filamento) / n;
+    var luz = num(settings.watts) / 1000 * h * num(settings.kwh) / n;
+    var vida = num(settings.vida);
+    var desgaste = vida > 0 ? num(settings.repuestos) / vida * h / n : 0;
+    var base = material + luz + desgaste;
+    var err = base * num(settings.error) / 100;
+    var costo = base + err;
+    var insRaw = num(pieza.insumos);
+    var insumos = insRaw * (1 + num(settings.insumosPct) / 100);
+    var total = costo * num(settings.mult) + insumos;
+    var ml = total * (1 + num(settings.mlPct) / 100);
+    return { n: n, material: material, luz: luz, desgaste: desgaste, err: err, costo: costo,
+             insRaw: insRaw, insumos: insumos, total: total, ml: ml };
+  }
+
+  // ---------- Capacidad ----------
+  function capValues(r) {
+    if (!cap.link) return cap;
+    var round = function (x) { return x ? Math.round(x * 100) / 100 : ""; };
+    return Object.assign({}, cap, {
+      piezas: r.n, horas: pieza.horas, minutos: pieza.minutos, fallas: settings.error,
+      vida: settings.vida, precio: round(r.total), costo: round(r.costo + r.insRaw)
+    });
+  }
+  function mins(hhmm) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || "");
+    return m ? (+m[1]) * 60 + (+m[2]) : null;
+  }
+  function windows() {
+    var lv = [mins(cap.lvA), mins(cap.lvB)], sa = [mins(cap.sabA), mins(cap.sabB)], dom = [mins(cap.domA), mins(cap.domB)];
+    var out = [];
+    for (var d = 0; d < 7; d++) {
+      var w = d < 5 ? lv : (d === 5 ? (cap.sabOn ? sa : null) : (cap.domOn ? dom : null));
+      out.push(w && w[0] !== null && w[1] !== null && w[1] > w[0] ? { open: w[0], close: w[1] } : null);
+    }
+    return out;
+  }
+  // Simula varias semanas seguidas y mide una del medio, ya en régimen.
+  function simulate(v) {
+    var T = num(v.horas) * 60 + num(v.minutos), C = num(v.recambio);
+    var wins = windows(), batches = [];
+    if (T <= 0 || T + C < 1) return { T: T, wins: wins, batches: [], from: 0 };
+    var doneAt = -Infinity, guard = 0;
+    for (var wk = 0; wk < 5; wk++) {
+      for (var d = 0; d < 7; d++) {
+        var w = wins[d];
+        if (!w) continue;
+        var open = wk * WEEK + d * DAY + w.open, close = wk * WEEK + d * DAY + w.close;
+        while (guard++ < 200000) {
+          var start = Math.max(doneAt, open) + C;
+          if (start > close) break;
+          var end = start + T;
+          if (end > close && !cap.noche) break;
+          batches.push({ start: start, end: end, night: end > close });
+          doneAt = end;
+          if (end > close) break;
+        }
+      }
+    }
+    return { T: T, wins: wins, batches: batches, from: 3 * WEEK };
+  }
+
+  var lastBuenas = 0;
+  function renderCap(r) {
+    var v = capValues(r);
+    if (cap.link) {
+      LINKED.forEach(function (k) { var el = $("c-" + k); el.value = v[k] === undefined || v[k] === null ? "" : v[k]; });
+    }
+    $("linkNote").textContent = cap.link
+      ? "Piezas, tiempo, fallas, vida útil, precio y costo vienen de la pestaña Costos. Destildá para cargarlos a mano."
+      : "Esta pestaña funciona sola: cargá los datos acá sin tocar Costos.";
+
+    var sim = simulate(v), from = sim.from, to = from + WEEK;
+    var perDay = [0, 0, 0, 0, 0, 0, 0], tandas = 0;
+    sim.batches.forEach(function (b) {
+      if (b.start >= from && b.start < to) { tandas++; perDay[Math.floor((b.start - from) / DAY)]++; }
+    });
+    var pz = whole(v.piezas), mq = whole(v.maquinas);
+    var semana = tandas * pz * mq;
+    var mesBruto = semana * WEEKS_MONTH;
+    var buenas = Math.floor(mesBruto * (1 - Math.min(100, num(v.fallas)) / 100));
+    var horasSemMaq = tandas * sim.T / 60, horasMesMaq = horasSemMaq * WEEKS_MONTH;
+    lastBuenas = buenas;
+
+    $("k-mes").textContent = nf0.format(buenas);
+    $("k-mesSub").textContent = tandas
+      ? nf0.format(Math.floor(mesBruto)) + " impresas, menos " + nf1.format(num(v.fallas)) + "% de fallas"
+      : "Cargá el tiempo de impresión y el horario";
+    $("k-tandas").textContent = nf0.format(tandas * mq);
+    $("k-semana").textContent = nf0.format(semana);
+    var best = 0; perDay.forEach(function (n, i) { if (n > perDay[best]) best = i; });
+    $("k-dia").textContent = tandas ? nf0.format(perDay[best] * pz * mq) + " piezas (" + FULL[best] + ")" : "—";
+    $("k-horas").textContent = tandas ? nf0.format(horasMesMaq * mq) + " h" : "—";
+    $("k-uso").textContent = tandas ? Math.round(horasSemMaq / 168 * 100) + "% de la semana" : "—";
+    var vida = num(v.vida);
+    $("k-vida").textContent = vida && horasMesMaq ? nf1.format(vida / horasMesMaq) + " meses" : "—";
+
+    var precio = num(v.precio), costo = num(v.costo);
+    $("row-fact").hidden = !precio;
+    $("row-margen").hidden = !(precio && costo);
+    $("k-fact").textContent = money0(buenas * precio);
+    $("k-margen").textContent = money0(buenas * (precio - costo));
+
+    var week = $("week"); week.innerHTML = "";
+    for (var d = 0; d < 7; d++) {
+      var row = document.createElement("div"); row.className = "day";
+      var n = document.createElement("span"); n.className = "n"; n.textContent = NAMES[d];
+      var tr = document.createElement("div"); tr.className = "track";
+      var w = sim.wins[d];
+      if (w) {
+        var win = document.createElement("i"); win.className = "win";
+        win.style.left = (w.open / DAY * 100) + "%"; win.style.width = ((w.close - w.open) / DAY * 100) + "%";
+        tr.appendChild(win);
+      }
+      var d0 = from + d * DAY, d1 = d0 + DAY;
+      sim.batches.forEach(function (b) {
+        var a = Math.max(b.start, d0), z = Math.min(b.end, d1);
+        if (z <= a) return;
+        var bar = document.createElement("i"); bar.className = "bar" + (b.night ? " night" : "");
+        bar.style.left = ((a - d0) / DAY * 100) + "%"; bar.style.width = ((z - a) / DAY * 100) + "%";
+        tr.appendChild(bar);
+      });
+      var c = document.createElement("span"); c.className = "c";
+      c.textContent = perDay[d] ? perDay[d] + (perDay[d] === 1 ? " tanda" : " tandas") : (w ? "0 tandas" : "No trabaja");
+      tr.setAttribute("role", "img");
+      tr.setAttribute("aria-label", FULL[d] + ": " + c.textContent);
+      row.appendChild(n); row.appendChild(tr); row.appendChild(c);
+      week.appendChild(row);
+    }
+  }
+
+  function render() {
+    var r = compute();
+    $("r-material").textContent = money(r.material);
+    $("r-luz").textContent = money(r.luz);
+    $("r-desgaste").textContent = money(r.desgaste);
+    $("r-error").textContent = money(r.err);
+    $("r-costo").textContent = money(r.costo);
+    $("r-insPct").textContent = "+" + nfp.format(num(settings.insumosPct)) + "%";
+    $("r-insumos").textContent = money(r.insumos);
+    $("r-total").textContent = money(r.total);
+    $("r-ml").textContent = money(r.ml);
+    $("r-cama").hidden = r.n < 2;
+    $("r-cama").textContent = "Cama completa de " + r.n + " piezas: " + money(r.total * r.n);
+    $("h-res").textContent = r.n > 1 ? "Resultados por pieza" : "Resultados";
+
+    [["l-material", r.material], ["l-luz", r.luz], ["l-desgaste", r.desgaste], ["l-error", r.err]].forEach(function (p) {
+      $(p[0]).style.width = (r.costo > 0 ? p[1] / r.costo * 100 : 0) + "%";
+    });
+    $("layers").setAttribute("aria-label", r.costo > 0
+      ? "Composición del costo: material " + Math.round(r.material / r.costo * 100) + "%, luz " +
+        Math.round(r.luz / r.costo * 100) + "%, desgaste " + Math.round(r.desgaste / r.costo * 100) +
+        "%, margen de error " + Math.round(r.err / r.costo * 100) + "%"
+      : "Composición del costo: sin datos");
+    $("formula").textContent = "Total = costo × " + nfp.format(num(settings.mult)) + " + insumos. MercadoLibre = total + " +
+      nfp.format(num(settings.mlPct)) + "%.";
+
+    all(".cur").forEach(function (el) { el.textContent = sym(); });
+    all("#chips .chip").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(parseFloat(b.dataset.m) === num(settings.mult)));
+    });
+
+    renderCap(r);
+
+    $("m-label").textContent = tab === "costos" ? "Total a cobrar" : "Piezas buenas por mes";
+    $("m-value").textContent = tab === "costos" ? money(r.total) : nf0.format(lastBuenas);
+  }
+
+  // ---------- Formulario ----------
+  function setVal(el, v) {
+    if (el.type === "checkbox") el.checked = !!v;
+    else el.value = v === undefined || v === null ? "" : v;
+  }
+  function fillForm() {
+    all("[data-k]").forEach(function (el) { setVal(el, settings[el.dataset.k]); });
+    all("[data-p]").forEach(function (el) { setVal(el, pieza[el.dataset.p]); });
+    all("[data-c]").forEach(function (el) { setVal(el, cap[el.dataset.c]); });
+    locks();
+  }
+  function locks() {
+    var custom = settings.impresora === CUSTOM;
+    $("watts").disabled = !custom;
+    $("wattsHint").textContent = custom
+      ? "Ingresá el consumo promedio de tu impresora mientras imprime."
+      : "Se completa según el modelo. Para editarlo, elegí “Otro / personalizado”.";
+    LINKED.forEach(function (k) { $("c-" + k).disabled = !!cap.link; });
+    $("sabA").disabled = $("sabB").disabled = !cap.sabOn;
+    $("domA").disabled = $("domB").disabled = !cap.domOn;
+  }
+  function persistState() { lsSet(LS_STATE, { settings: settings, pieza: pieza, cap: cap, currentId: currentId, tab: tab }); }
+
+  function onInput(e) {
+    var el = e.target, d = el.dataset || {};
+    if (d.k) {
+      settings[d.k] = el.value;
+      if (d.k === "impresora") {
+        var found = PRINTERS.filter(function (p) { return p[0] === el.value; })[0];
+        if (found) { settings.watts = found[1]; $("watts").value = found[1]; }
+      }
+    } else if (d.p) {
+      pieza[d.p] = el.value;
+    } else if (d.c) {
+      cap[d.c] = el.type === "checkbox" ? el.checked : el.value;
+      if (d.c === "link" && !cap.link) {
+        // Al separar, arranca con los valores que venía mostrando.
+        LINKED.forEach(function (k) { cap[k] = $("c-" + k).value; });
+      }
+    } else { return; }
+    locks(); render(); persistState();
+  }
+
+  function showTab(name) {
+    tab = name === "capacidad" ? "capacidad" : "costos";
+    ["costos", "capacidad"].forEach(function (t) {
+      $("tab-" + t).hidden = t !== tab;
+      $("tabbtn-" + t).setAttribute("aria-selected", String(t === tab));
+      $("tabbtn-" + t).tabIndex = t === tab ? 0 : -1;
+    });
+    render(); persistState();
+  }
+
+  // ---------- Perfiles ----------
+  function findProfile(id) { return profiles.filter(function (p) { return p.id === id; })[0]; }
+  function renderProfileSelect() {
+    var sel = $("perfilSel");
+    sel.innerHTML = "";
+    var o = document.createElement("option"); o.value = ""; o.textContent = "Nuevo perfil"; sel.appendChild(o);
+    profiles.forEach(function (p) {
+      var op = document.createElement("option"); op.value = p.id; op.textContent = p.name; sel.appendChild(op);
+    });
+    sel.value = currentId;
+    if (sel.value !== currentId) { currentId = ""; sel.value = ""; }
+    var cur = findProfile(currentId);
+    if (cur) $("perfilNombre").value = cur.name;
+    $("btnEliminar").hidden = !cur;
+  }
+  function status(msg, warn) {
+    var el = $("perfilStatus"); el.textContent = msg; el.classList.toggle("warn", !!warn);
+  }
+  function saveProfiles() {
+    lsSet(LS_PROFILES, profiles);
+    if (!remoteDoc) return Promise.resolve(false);
+    return remoteDoc.set({ profiles: JSON.parse(JSON.stringify(profiles)) })
+      .then(function () { return true; }).catch(function () { return false; });
+  }
+  function onGuardar() {
+    var name = $("perfilNombre").value.trim();
+    if (!name) { status("Poné un nombre al perfil para guardarlo.", true); $("perfilNombre").focus(); return; }
+    var snap = Object.assign({}, settings), capSnap = Object.assign({}, cap);
+    var cur = findProfile(currentId);
+    if (cur) { cur.name = name; cur.settings = snap; cur.cap = capSnap; }
+    else { currentId = "p" + Date.now().toString(36); profiles.push({ id: currentId, name: name, settings: snap, cap: capSnap }); }
+    renderProfileSelect(); persistState();
+    saveProfiles().then(function (synced) {
+      status(synced ? "Perfil guardado en tu cuenta, con el horario de Capacidad." : "Perfil guardado en este navegador, con el horario de Capacidad.");
+    });
+  }
+  function onNuevo() {
+    currentId = ""; settings = Object.assign({}, DEFAULTS); $("perfilNombre").value = "";
+    fillForm(); renderProfileSelect(); render(); persistState();
+    status("Perfil nuevo con valores de ejemplo. Ajustalos y guardalo.");
+    $("perfilNombre").focus();
+  }
+  function onEliminar() {
+    var cur = findProfile(currentId); if (!cur) return;
+    profiles = profiles.filter(function (p) { return p.id !== currentId; });
+    currentId = ""; $("perfilNombre").value = "";
+    renderProfileSelect(); persistState();
+    saveProfiles().then(function () { status("Perfil “" + cur.name + "” eliminado. Los valores siguen cargados."); });
+  }
+  function onSelectProfile() {
+    var id = $("perfilSel").value;
+    if (!id) { onNuevo(); return; }
+    var p = findProfile(id); if (!p) return;
+    currentId = id;
+    settings = Object.assign({}, DEFAULTS, p.settings);
+    if (p.cap) cap = Object.assign({}, CAP_DEFAULTS, p.cap);
+    $("perfilNombre").value = p.name;
+    fillForm(); renderProfileSelect(); render(); persistState();
+    status("Perfil “" + p.name + "” cargado.");
+  }
+
+  // ---------- Inicio ----------
+  function init() {
+    var imp = $("impresora");
+    PRINTERS.forEach(function (p) {
+      var o = document.createElement("option"); o.value = p[0]; o.textContent = p[0] + " (" + p[1] + " W)"; imp.appendChild(o);
+    });
+    var oc = document.createElement("option"); oc.value = CUSTOM; oc.textContent = "Otro / personalizado"; imp.appendChild(oc);
+
+    MULTS.forEach(function (m) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "chip"; b.dataset.m = m; b.textContent = "×" + nfp.format(m);
+      b.addEventListener("click", function () { settings.mult = m; $("mult").value = m; render(); persistState(); });
+      $("chips").appendChild(b);
+    });
+
+    var saved = lsGet(LS_STATE);
+    if (saved && saved.settings) {
+      settings = Object.assign({}, DEFAULTS, saved.settings);
+      pieza = Object.assign({}, PIEZA_DEFAULTS, saved.pieza || {});
+      cap = Object.assign({}, CAP_DEFAULTS, saved.cap || {});
+      currentId = saved.currentId || "";
+      tab = saved.tab || "costos";
+    }
+    var lp = lsGet(LS_PROFILES);
+    if (Array.isArray(lp)) profiles = lp;
+
+    fillForm(); renderProfileSelect(); showTab(tab);
+
+    document.addEventListener("input", onInput);
+    document.addEventListener("change", onInput);
+    $("perfilSel").addEventListener("change", onSelectProfile);
+    $("btnGuardar").addEventListener("click", onGuardar);
+    $("btnNuevo").addEventListener("click", onNuevo);
+    $("btnEliminar").addEventListener("click", onEliminar);
+    ["costos", "capacidad"].forEach(function (t) {
+      $("tabbtn-" + t).addEventListener("click", function () { showTab(t); });
+      $("tabbtn-" + t).addEventListener("keydown", function (e) {
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          var other = t === "costos" ? "capacidad" : "costos";
+          showTab(other); $("tabbtn-" + other).focus();
+        }
+      });
+    });
+
+    connectAccount();
+  }
+
+  // Perfiles guardados en la cuenta del usuario (privados). Si no está disponible, queda el navegador.
+  function connectAccount() {
+    if (!window.claude || typeof window.claude.use !== "function") return;
+    Promise.all([window.claude.use("db"), window.claude.use("user")]).then(function (res) {
+      var db = res[0], user = res[1];
+      if (!db || !user) return null;
+      return user.id().then(function (uid) {
+        if (!uid) return null;
+        var ref = db.doc("data/users/" + uid + "/calc3d");
+        return ref.get().then(function (snap) {
+          remoteDoc = ref;
+          var data = snap.exists ? snap.data() : null;
+          if (data && Array.isArray(data.profiles)) {
+            var remote = JSON.parse(JSON.stringify(data.profiles));
+            var ids = {};
+            remote.forEach(function (p) { ids[p.id] = true; });
+            var extra = profiles.filter(function (p) { return !ids[p.id]; });
+            profiles = remote.concat(extra);
+            lsSet(LS_PROFILES, profiles);
+            renderProfileSelect();
+            if (extra.length) saveProfiles();
+          } else if (profiles.length) {
+            saveProfiles();
+          }
+        });
+      });
+    }).catch(function () {});
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+</script>
+</body>
+</html>
